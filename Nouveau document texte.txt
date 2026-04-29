@@ -1,0 +1,46 @@
+from fastapi import FastAPI
+import requests
+
+app = FastAPI()
+
+NEWS_API = "YOUR_NEWS_API_KEY"
+OPENAI_API = "YOUR_OPENAI_API_KEY"
+
+news_cache = []
+
+def get_news():
+    url = f"https://newsapi.org/v2/everything?q=nasdaq&apiKey={NEWS_API}"
+    return requests.get(url).json()["articles"][:5]
+
+def analyze(title):
+    response = requests.post(
+        "https://api.openai.com/v1/chat/completions",
+        headers={
+            "Authorization": f"Bearer {OPENAI_API}",
+            "Content-Type": "application/json"
+        },
+        json={
+            "model": "gpt-4o-mini",
+            "messages": [
+                {"role": "user", "content": f"حلل الخبر وقل هل التأثير إيجابي أو سلبي: {title}"}
+            ]
+        }
+    )
+    return response.json()["choices"][0]["message"]["content"]
+
+@app.get("/news")
+def fetch_news():
+    global news_cache
+    articles = get_news()
+    
+    results = []
+    for a in articles:
+        analysis = analyze(a["title"])
+        item = {
+            "title": a["title"],
+            "analysis": analysis
+        }
+        results.append(item)
+
+    news_cache = results
+    return results
